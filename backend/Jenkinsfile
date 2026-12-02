@@ -25,6 +25,16 @@ pipeline {
                 }
             }
         }
+        stage('SonarQube Analysis') {
+            steps {
+                dir('backend') {
+                    // Serveur "SonarQube" + credential sonarqube-token configures dans Jenkins
+                    withSonarQubeEnv('SonarQube') {
+                        sh './mvnw -B sonar:sonar -Dsonar.projectKey=devops-backend -Dsonar.projectName=devops-backend'
+                    }
+                }
+            }
+        }
         stage('Docker Build') {
             steps {
                 dir('backend') {
