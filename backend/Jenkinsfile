@@ -9,6 +9,10 @@ pipeline {
     options {
         skipDefaultCheckout(true)
         disableConcurrentBuilds()
+        // Arrete le build s'il reste bloque
+        timeout(time: 30, unit: 'MINUTES')
+        // Garde seulement les 10 derniers builds
+        buildDiscarder(logRotator(numToKeepStr: '10'))
     }
 
     stages {
@@ -57,5 +61,9 @@ pipeline {
             echo 'Backend : pipeline termine avec succes'
         }
         failure { echo 'Backend : pipeline en echec' }
+        always {
+            // Supprime les anciennes images Docker inutilisees pour ne pas remplir le disque de la VM
+            sh 'docker image prune -f || true'
+        }
     }
 }
