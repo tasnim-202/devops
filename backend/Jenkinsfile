@@ -30,7 +30,7 @@ pipeline {
                 dir('backend') {
                     // Serveur "SonarQube" + credential sonarqube-token configures dans Jenkins
                     withSonarQubeEnv('SonarQube') {
-                        sh './mvnw -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar-Dsonar.projectKey=devops-backend -Dsonar.projectName=devops-backend'
+                        sh './mvnw -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=devops-backend -Dsonar.projectName=devops-backend'
                     }
                 }
             }
