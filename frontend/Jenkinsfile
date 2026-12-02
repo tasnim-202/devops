@@ -26,12 +26,28 @@ pipeline {
             steps {
                 dir('frontend') {
                     // Node n'est pas installe sur la VM : on utilise l'image officielle node
-                    // npm ci -> tests unitaires (Vitest) -> build de production
+                    // npm ci -> tests unitaires avec couverture (coverage/frontend/lcov.info) -> build de production
                     sh '''
                         docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -e CI=true \
                           -v "$PWD":/app -w /app node:24-alpine \
-                          sh -c "npm ci --no-audit --no-fund && npx ng test --watch=false && npx ng build"
+                          sh -c "npm ci --no-audit --no-fund && npx ng test --watch=false --coverage --coverage-reporters=lcov --coverage-reporters=text-summary && npx ng build"
                     '''
+                }
+            }
+        }
+        stage('SonarQube Analysis') {
+            steps {
+                dir('frontend') {
+                    // Meme serveur "SonarQube" et meme token que le backend (configures dans Jenkins)
+                    // Parametres du projet : frontend/sonar-project.properties
+                    withSonarQubeEnv('SonarQube') {
+                        sh '''
+                            docker run --rm --network host -u $(id -u):$(id -g) \
+                              -e SONAR_HOST_URL="$SONAR_HOST_URL" -e SONAR_TOKEN="$SONAR_AUTH_TOKEN" \
+                              -e SONAR_USER_HOME=/usr/src/.sonar \
+                              -v "$PWD":/usr/src sonarsource/sonar-scanner-cli
+                        '''
+                    }
                 }
             }
         }
