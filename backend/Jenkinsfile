@@ -1,0 +1,44 @@
+pipeline {
+    agent any
+
+    triggers {
+        // Verifie GitHub toutes les 5 minutes
+        pollSCM('H/5 * * * *')
+    }
+
+    options {
+        skipDefaultCheckout(true)
+        disableConcurrentBuilds()
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                // Depot, branche et credential (github-backend) configures dans le job
+                checkout scm
+            }
+        }
+        stage('Build Maven') {
+            steps {
+                dir('backend') {
+                    sh 'chmod +x mvnw && ./mvnw -B clean package -DskipTests'
+                }
+            }
+        }
+        stage('Docker Build') {
+            steps {
+                dir('backend') {
+                    sh 'docker build -t studentmang-app:${BUILD_NUMBER} -t studentmang-app:latest .'
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true
+            echo 'Backend : pipeline termine avec succes'
+        }
+        failure { echo 'Backend : pipeline en echec' }
+    }
+}

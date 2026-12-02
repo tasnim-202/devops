@@ -25,7 +25,7 @@ pipeline {
             steps {
                 dir('backend') {
                     // Maven Wrapper = mvn compile, sans installer Maven ; genere backend/target
-                    bat 'call .\\mvnw.cmd -B clean compile'
+                    sh 'chmod +x mvnw && ./mvnw -B clean compile'
                 }
             }
         }
