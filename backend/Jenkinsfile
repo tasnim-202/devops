@@ -18,10 +18,16 @@ pipeline {
                 checkout scm
             }
         }
-        stage('Build Maven') {
+        stage('Build + Tests') {
             steps {
                 dir('backend') {
-                    sh 'chmod +x mvnw && ./mvnw -B clean package -DskipTests'
+                    // Compile, lance les tests unitaires et genere le rapport JaCoCo (target/site/jacoco/jacoco.xml)
+                    sh 'chmod +x mvnw && ./mvnw -B clean verify'
+                }
+            }
+            post {
+                always {
+                    junit allowEmptyResults: true, testResults: 'backend/target/surefire-reports/*.xml'
                 }
             }
         }
@@ -29,6 +35,7 @@ pipeline {
             steps {
                 dir('backend') {
                     // Serveur "SonarQube" + credential sonarqube-token configures dans Jenkins
+                    // Pas de "clean" ici : Sonar lit le rapport de couverture JaCoCo genere a l'etape precedente
                     withSonarQubeEnv('SonarQube') {
                         sh './mvnw -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=devops-backend -Dsonar.projectName=devops-backend'
                     }
