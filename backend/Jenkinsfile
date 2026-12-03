@@ -2,30 +2,30 @@ pipeline {
     agent any
 
     triggers {
-        // Verifie GitHub toutes les 5 minutes
         pollSCM('H/5 * * * *')
     }
 
     options {
         skipDefaultCheckout(true)
         disableConcurrentBuilds()
-        // Arrete le build s'il reste bloque
         timeout(time: 30, unit: 'MINUTES')
-        // Garde seulement les 10 derniers builds
         buildDiscarder(logRotator(numToKeepStr: '10'))
+    }
+
+    environment {
+        IMAGE_NAME = 'tassnimouertani/studentmang-app'
     }
 
     stages {
         stage('Checkout') {
             steps {
-                // Depot, branche et credential (github-backend) configures dans le job
                 checkout scm
             }
         }
+
         stage('Build + Tests') {
             steps {
                 dir('backend') {
-                    // Compile, lance les tests unitaires et genere le rapport JaCoCo (target/site/jacoco/jacoco.xml)
                     sh 'chmod +x mvnw && ./mvnw -B clean verify'
                 }
             }
@@ -35,21 +35,33 @@ pipeline {
                 }
             }
         }
+
         stage('SonarQube Analysis') {
             steps {
                 dir('backend') {
-                    // Serveur "SonarQube" + credential sonarqube-token configures dans Jenkins
-                    // Pas de "clean" ici : Sonar lit le rapport de couverture JaCoCo genere a l'etape precedente
                     withSonarQubeEnv('SonarQube') {
                         sh './mvnw -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=devops-backend -Dsonar.projectName=devops-backend'
                     }
                 }
             }
         }
-        stage('Docker Build') {
+
+        stage('Création de l\'image Docker') {
             steps {
                 dir('backend') {
-                    sh 'docker build -t studentmang-app:${BUILD_NUMBER} -t studentmang-app:latest .'
+                    sh 'docker build -t ${IMAGE_NAME}:${BUILD_NUMBER} -t ${IMAGE_NAME}:latest .'
+                }
+            }
+        }
+
+        stage('Push de l\'image sur Docker Hub') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials',
+                                                  usernameVariable: 'DH_USER',
+                                                  passwordVariable: 'DH_PASS')]) {
+                    sh 'echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin'
+                    sh 'docker push ${IMAGE_NAME}:${BUILD_NUMBER}'
+                    sh 'docker push ${IMAGE_NAME}:latest'
                 }
             }
         }
@@ -60,9 +72,11 @@ pipeline {
             archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true
             echo 'Backend : pipeline termine avec succes'
         }
-        failure { echo 'Backend : pipeline en echec' }
+        failure {
+            echo 'Backend : pipeline en echec'
+        }
         always {
-            // Supprime les anciennes images Docker inutilisees pour ne pas remplir le disque de la VM
+            sh 'docker logout || true'
             sh 'docker image prune -f || true'
         }
     }
